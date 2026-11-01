@@ -2220,6 +2220,34 @@ config OVALTINE_DTB
 	help
 	  Only include Oplus ovaltine device specific device tree.
 
+config SENNA_DTB
+	select OPLUS_DEVICE_DTBS
+	default n
+	bool "Oplus senna device DTB"
+	help
+	  Only include Oplus senna device specific device tree.
+
+config UDON_DTB
+	select OPLUS_DEVICE_DTBS
+	default n
+	bool "Oplus udon device DTB"
+	help
+	  Only include Oplus udon device specific device tree.
+
+config FERRARI_DTB
+	select OPLUS_DEVICE_DTBS
+	default n
+	bool "Oplus ferrari device DTB"
+	help
+	  Only include Oplus ferrari device specific device tree.
+
+config WLY_DTB
+	select OPLUS_DEVICE_DTBS
+	default n
+	bool "Oplus wly device DTB"
+	help
+	  Only include Oplus wly device specific device tree.
+
 endmenu
 
 config SYSVIPC_COMPAT
