@@ -124,6 +124,8 @@ struct fsa4480_priv {
 	struct regmap *regmap;
 	struct device *dev;
 	struct notifier_block ucsi_nb;
+	bool ucsi_registered;
+	bool tcpc_registered;
 	atomic_t usbc_mode;
 	struct work_struct usbc_analog_work;
 	struct blocking_notifier_head fsa4480_notifier;
@@ -937,6 +939,7 @@ static int fsa4480_probe(struct i2c_client *i2c,
 			__func__, rc);
 		goto err_data;
 	}
+	fsa_priv->ucsi_registered = true;
 #else
 	if (fsa_priv->usb_protocal != 1) {
 		rc = register_ucsi_glink_notifier(&fsa_priv->ucsi_nb);
@@ -945,6 +948,7 @@ static int fsa4480_probe(struct i2c_client *i2c,
 				__func__, rc);
 			goto err_data;
 		}
+		fsa_priv->ucsi_registered = true;
 	} else {
 #if IS_ENABLED(CONFIG_TCPC_CLASS)
 		dev_err(fsa_priv->dev, "%s: start register 3rd protocal stack notifier\n", __func__);
@@ -968,6 +972,7 @@ static int fsa4480_probe(struct i2c_client *i2c,
 				__func__, rc);
 			goto err_data;
 		}
+		fsa_priv->tcpc_registered = true;
 #endif
 	}
 
@@ -1042,15 +1047,19 @@ static int fsa4480_remove(struct i2c_client *i2c)
 #ifdef OPLUS_ARCH_EXTENDS
 /*add for 3rd protocal stack notifier*/
 #if IS_ENABLED(CONFIG_TCPC_CLASS)
-	if (fsa_priv->tcpc) {
-		ret = unregister_tcp_dev_notifier(fsa_priv->tcpc, &fsa_priv->ucsi_nb, TCP_NOTIFY_TYPE_ALL);
+	if (fsa_priv->tcpc_registered) {
+		ret = unregister_tcp_dev_notifier(fsa_priv->tcpc, &fsa_priv->ucsi_nb, TCP_NOTIFY_TYPE_USB);
 		if (ret < 0) {
-			pr_err("%s unregister tcpc notifier fail(%d)\n", __func__);
+			pr_err("%s unregister tcpc notifier fail(%d)\n", __func__, ret);
 		}
+		fsa_priv->tcpc_registered = false;
 	}
 #endif
 #endif /* OPLUS_ARCH_EXTENDS */
-	unregister_ucsi_glink_notifier(&fsa_priv->ucsi_nb);
+	if (fsa_priv->ucsi_registered) {
+		unregister_ucsi_glink_notifier(&fsa_priv->ucsi_nb);
+		fsa_priv->ucsi_registered = false;
+	}
 	fsa4480_usbc_update_settings(fsa_priv, 0x18, 0x98);
 	cancel_work_sync(&fsa_priv->usbc_analog_work);
 	pm_relax(fsa_priv->dev);
