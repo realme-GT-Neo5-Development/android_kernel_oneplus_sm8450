@@ -187,14 +187,9 @@ static int rt1711_read_device(void *client, u32 reg, int len, void *dst)
 {
 	struct i2c_client *i2c = client;
 	int ret = 0, count = 5;
-	u64 t1 = 0, t2 = 0;
 
 	while (1) {
-		t1 = local_clock();
 		ret = i2c_smbus_read_i2c_block_data(i2c, reg, len, dst);
-		t2 = local_clock();
-		RT1711_INFO("%s del = %lluus, reg = %02X, len = %d\n",
-			    __func__, (t2 - t1) / NSEC_PER_USEC, reg, len);
 		if (ret < 0 && count > 1)
 			count--;
 		else
@@ -208,14 +203,9 @@ static int rt1711_write_device(void *client, u32 reg, int len, const void *src)
 {
 	struct i2c_client *i2c = client;
 	int ret = 0, count = 5;
-	u64 t1 = 0, t2 = 0;
 
 	while (1) {
-		t1 = local_clock();
 		ret = i2c_smbus_write_i2c_block_data(i2c, reg, len, src);
-		t2 = local_clock();
-		RT1711_INFO("%s del = %lluus, reg = %02X, len = %d\n",
-			    __func__, (t2 - t1) / NSEC_PER_USEC, reg, len);
 		if (ret < 0 && count > 1)
 			count--;
 		else
@@ -795,14 +785,10 @@ static int rt1711_tcpc_init(struct tcpc_device *tcpc, bool sw_reset)
 	rt1711_i2c_write8(tcpc, RT1711H_REG_DRP_TOGGLE_CYCLE, 4);
 	rt1711_i2c_write16(tcpc,
 		RT1711H_REG_DRP_DUTY_CTRL, TCPC_NORMAL_RP_DUTY);
-#ifdef OPLUS_FEATURE_CHG_BASIC
-	/**
-	*Vconn OC Mode
-	*0:close Vconn output/default value
-	*1:current limit/There is a risk of burning
-	*rt1711_i2c_write8(tcpc, RT1711H_REG_VCONN_CLIMITEN, 1);
-	*/
-#endif
+
+	/* Vconn OC */
+	rt1711_i2c_write8(tcpc, RT1711H_REG_VCONN_CLIMITEN, 1);
+
 	/* RX/TX Clock Gating (Auto Mode)*/
 	if (!sw_reset)
 		rt1711h_set_clock_gating(tcpc, true);
@@ -846,13 +832,13 @@ static inline int rt1711_fault_status_vconn_ov(struct tcpc_device *tcpc)
 
 int rt1711_fault_status_clear(struct tcpc_device *tcpc, uint8_t status)
 {
-	int ret;
+	int ret = 0;
 
 	if (status & TCPC_V10_REG_FAULT_STATUS_VCONN_OV)
 		ret = rt1711_fault_status_vconn_ov(tcpc);
 
 	rt1711_i2c_write8(tcpc, TCPC_V10_REG_FAULT_STATUS, status);
-	return 0;
+	return ret;
 }
 
 int rt1711_get_chip_id(struct tcpc_device *tcpc, uint32_t *chip_id)
@@ -1583,7 +1569,7 @@ static int rt1711_tcpcdev_init(struct rt1711_chip *chip, struct device *dev)
 
 #ifdef CONFIG_USB_PD_REV30
 	if ((chip->chip_id >= RT1715_DID_D) || (chip->chip_id == SC2150A_DID))
- 		chip->tcpc->tcpc_flags |= TCPC_FLAGS_PD_REV30;
+                chip->tcpc->tcpc_flags |= TCPC_FLAGS_PD_REV30;
 
 	if (chip->tcpc->tcpc_flags & TCPC_FLAGS_PD_REV30)
 		dev_info(dev, "PD_REV30\n");
